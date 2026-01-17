@@ -1,0 +1,77 @@
+services:
+  # =============================================================================
+  # CI/CD SERVICES
+  # =============================================================================
+
+  gitea:
+    image: gitea/gitea:latest
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+      - GITEA__server__ROOT_URL=http://localhost:3000
+      - GITEA__server__HTTP_PORT=3000
+      - GITEA__webhook__ALLOWED_HOST_LIST=jenkins
+    ports:
+      - '3000:3000'   # Web UI
+      - '2222:22'     # SSH (opcjonalnie)
+    volumes:
+      - gitea-data:/data
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    restart: unless-stopped
+
+  jenkins:
+    image: jenkins/jenkins:lts
+    privileged: true
+    user: root
+    ports:
+      - '8082:8080'   # Web UI
+      - '50000:50000' # Agent port
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock  # Docker-in-Docker
+      - ./jenkins-scripts:/var/jenkins_home/scripts:ro
+      - static-files:/var/jenkins_home/static-output  # Shared with static-server
+    environment:
+      - JAVA_OPTS=-Djenkins.install.runSetupWizard=true
+    restart: unless-stopped
+
+  # =============================================================================
+  # RUNTIME SERVICES (aplikacja)
+  # =============================================================================
+
+  backend:
+    build: ../backend
+    environment:
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - SESSION_SECRET=${SESSION_SECRET}
+      - OAUTH_REDIRECT_URI=${OAUTH_REDIRECT_URI}
+    restart: unless-stopped
+
+  static-server:
+    image: nginx:alpine
+    volumes:
+      - static-files:/usr/share/nginx/html:ro   # Jenkins wrzuca tutaj zbudowane pliki
+      - ./static-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+
+  edge:
+    image: nginx:alpine
+    ports:
+      - '8080:8080'
+    depends_on:
+      - backend
+      - static-server
+    volumes:
+      - ./edge-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+
+# =============================================================================
+# VOLUMES (persistent data)
+# =============================================================================
+
+volumes:
+  gitea-data:      # Repozytoria Git, konfiguracja Gitea
+  jenkins-data:    # Joby, pluginy, konfiguracja Jenkins
+  static-files:    # Zbudowane pliki frontend (shared Jenkins <-> static-server)

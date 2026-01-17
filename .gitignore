@@ -1,0 +1,28 @@
+# IDE
+.idea/
+.vscode/
+
+# AI agent configs (all nesting levels)
+**/.claude/
+**/CLAUDE.md
+**/AGENTS.md
+**/COPILOT.md
+**/.gemini/
+**/.cursor/
+**/.mcp.json
+
+# Environment files (contain secrets!)
+.env
+**/.env
+
+# Node
+node_modules/
+
+# Build outputs
+
+**/dist/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
